@@ -2,7 +2,7 @@
 <html lang="zh-Hant">
 <head>
 <meta charset="UTF-8">
-<meta name="build" content="a5e67f0da345">
+<meta name="build" content="0cda86e90d15">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <link rel="icon" type="image/svg+xml" href="favicon.svg">
 <link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
@@ -1124,7 +1124,7 @@ setInterval(keepAwake,60000);
 // 每 30 分鐘讀取網站最前面一小段，比對版本標記；有新版時，等連續 5 分鐘沒人操作、也沒有開著的視窗，才自動重新整理
 // （資料都存在這台電腦，重新整理不會遺失）
 const BUILD=(document.querySelector('meta[name="build"]')||{}).content||'';
-const APP_VER='v1.54';   // 版本號：每次發布時更新
+const APP_VER='v1.55';   // 版本號：每次發布時更新
 let updNew=false,lastInput=Date.now();
 ['pointerdown','keydown','wheel','touchstart'].forEach(ev=>addEventListener(ev,()=>{lastInput=Date.now();},true));
 async function updCheck(){
@@ -1721,6 +1721,14 @@ function autoTask(k,sc){
   const carOut=g=>outCars.some(v=>g.g===v.name+'車'||g.g===v.name);
   const frozen=g=>prio(g)<0||carOut(g);
   ov.forEach(o=>{const g=G.find(x=>x.g===o.g);if(g&&o.to&&o.to!==o.from)mark(g,o.to);});
+  // 出勤中（或返隊中）且有點選出勤人員的車：編組改顯示實際出勤人員（依出勤名單順序排入各職務），不顯示勤務表原樣
+  G.forEach(g=>{const v=outCars.find(v=>g.g===v.name+'車'||g.g===v.name);if(!v||!(v.crewNames||[]).length)return;
+    const crew=v.crewNames.map(stripNo).filter(Boolean);g.outCrew=true;
+    if(g.slot){g.rows=[{role:g.rows[0]?g.rows[0].role:'出勤人員',names:[...crew],orig:[...crew],sheet:[...crew]}];return;}
+    const rows=g.rows.map(x=>({role:x.role,names:[],orig:[],sheet:[]}));
+    crew.forEach((n,i)=>{let x=rows[i];if(!x){x=[...rows].reverse().find(y=>!/^駕駛|指揮/.test(y.role))||rows[rows.length-1];if(!x){x={role:'隊員',names:[],orig:[],sheet:[]};rows.push(x);}}
+      x.names.push(n);x.orig.push(n);x.sheet.push(n);});
+    g.rows=rows;});
   // 帶隊官不在（休息、外出…）時，以在場幹部中番號最小者為首席
   {const pc=r?r.on.filter(p=>p.no>=1&&p.no<=4&&!noCrew(p.name)&&!away(p.name,null)).sort((a,b)=>a.no-b.no).map(p=>p.name):[];if(!pc.includes(ld)&&pc.length)ld=pc[0];}
   const noDrive=driveBanFn(k,ld,n=>!noCrew(n)&&!away(n,null));
@@ -1783,7 +1791,7 @@ function autoTask(k,sc){
     const pl=pool();
     if(!pres.concat(pl).some(n=>!noDrive(n,'15')))g15s.stand=true;
     // 不出勤時也不顯示 91 當班者與駕駛座上的役男（他們不會在 15 車上）
-    if(g15s.stand)g15s.rows.forEach(x=>{x.names=x.names.map(n=>n&&(on91.has(stripNo(n))||noCrew(n))?'':n);});}
+    if(g15s.stand)g15s.rows.forEach(x=>{x.names=x.names.map(n=>n&&(on91.has(stripNo(n))||noCrew(n)||busyNot(stripNo(n),g15s))?'':n);});}
   const ordered=[...G].filter(g=>!frozen(g)&&!g.stand).sort((a,b)=>prio(a)-prio(b));
   ordered.forEach(g=>{
     const is11=gNo(g.g)==='11';
@@ -1812,7 +1820,7 @@ function autoTask(k,sc){
         const got=pick(g,ri,needSen?seniorFirst:(is11?seniorFirst:juniorFirst));
         if(!got){                                         // 找不到人：保留原本人員與狀態
           // 例外：目前時段在 91 車當班的人不會同時在別台車，位置改為空白（顯示「—」）
-          if(n&&(on91.has(stripNo(n))||badDrv)){x.names[pi]='';changes.push({g:g.g,from:n,to:''});}
+          if(n&&(on91.has(stripNo(n))||badDrv||busyNot(stripNo(n),g))){x.names[pi]='';changes.push({g:g.g,from:n,to:''});}   // 91 當班、役男、已隨其他車出勤 → 不重複顯示
           return;}
         if(got.loc)take(got.loc);
         put(g,ri,pi,got.n,from);
@@ -1820,7 +1828,7 @@ function autoTask(k,sc){
     });
   });
   // 補位後 15 車沒有駕駛（例：人員被調去補 11 車）→ 不出勤
-  if(g15s&&!frozen(g15s)&&!g15s.stand){const drv=g15s.rows.filter(x=>isDrv(x.role)).flatMap(x=>x.names).filter(n=>n&&!away(n,g15s)&&!noCrew(n));if(!drv.length)g15s.stand=true;}
+  if(g15s&&!frozen(g15s)&&!g15s.stand){const drv=g15s.rows.filter(x=>isDrv(x.role)).flatMap(x=>x.names).filter(n=>n&&!away(n,g15s)&&!noCrew(n));if(!drv.length){g15s.stand=true;g15s.rows.forEach(x=>{x.names=x.names.map(n=>n&&(on91.has(stripNo(n))||noCrew(n)||busyNot(stripNo(n),g15s))?'':n);});}}
   // 11 車：聯絡員＋瞄子手至少一位資深（滿 3 年；在場都未滿 3 年時，以在場年資最高者為資深）
   const g11=G.find(g=>gNo(g.g)==='11');
   if(hasQual&&g11&&!frozen(g11)){
