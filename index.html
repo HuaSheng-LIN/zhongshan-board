@@ -2,7 +2,7 @@
 <html lang="zh-Hant">
 <head>
 <meta charset="UTF-8">
-<meta name="build" content="0cda86e90d15">
+<meta name="build" content="6c746c32f256">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <link rel="icon" type="image/svg+xml" href="favicon.svg">
 <link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
@@ -206,6 +206,11 @@ html.tv #pTab .tcol .tg.trest .p{padding:0 6px;gap:2px 5px}
 #task .tg.tstand>.gn,#mob .tg.tstand>.gn{opacity:.6}
 #task .tg.tstand::after,#mob .tg.tstand::after{content:'人力不足・不出勤';position:absolute;left:50%;top:50%;transform:translate(-30%,-50%);padding:4px 12px;border-radius:6px;background:#3a1418;border:1px solid #e06666;color:#ffb3b3;font-weight:700;font-size:15px;white-space:nowrap;pointer-events:none}
 html.tv #pTab .tg.tstand::after{font-size:14px;padding:2px 10px}
+/* 今日勤務表：手動修正 */
+#duty td.soed{cursor:pointer}
+#duty td.soed:hover{outline:2px dashed #f6b26b;outline-offset:-3px}
+#duty td.sofix{background:#f6b26b1f}
+#duty .bu.sofx{display:inline-block;margin-left:4px;padding:0 .35em;border-radius:.3em;background:#f6b26b;color:#1b1b1b;font-weight:900;font-size:.72em;line-height:1.35;vertical-align:middle}
 /* 即時任務編組：補位標示 */
 #task .bu,#mob .bu{display:inline-block;margin-left:4px;padding:0 .35em;border-radius:.3em;background:#f6b26b;color:#1b1b1b;font-weight:900;font-size:.78em;line-height:1.35;vertical-align:middle;letter-spacing:0}
 #task .pp.ovc{cursor:pointer}
@@ -927,6 +932,15 @@ html.tv #cars .car .crew .vcrew.in .pc{font-size:16px!important}
   <div class="dbtns"><button style="margin-right:auto" onclick="crSel=[];crDraw()">清除</button><button onclick="dCrew.close()">取消</button><button class="ok" onclick="crSave()">確定</button></div>
 </dialog>
 
+<!-- 今日勤務表：手動修正 -->
+<dialog id="dSo" class="wide">
+  <h3 id="soTitle"></h3>
+  <div class="hint" style="margin-bottom:8px">點選這個時段、這項勤務的人員（可多選），再按「確定」。被選到的人會自動從同時段其他勤務移出。修正只在今天有效，會同步到電視、手機、即時任務編組與動態表。<b style="color:#ffb347">橘色</b>為同時段已排其他勤務的人。</div>
+  <div class="crewpick" id="soList"></div>
+  <div class="hint" id="soOrig" style="margin-top:6px"></div>
+  <div class="dbtns"><button style="margin-right:auto" onclick="soSel=[];soDraw()">清除此格</button><button id="soReset" onclick="soReset()">恢復原表（此時段）</button><button onclick="dSo.close()">取消</button><button onclick="soSave(2)">確定並套用下一時段</button><button class="ok" onclick="soSave(1)">確定</button></div>
+</dialog>
+
 <!-- 即時任務編組：手動調整 -->
 <dialog id="dOv" class="wide">
   <h3 id="ovTitle"></h3>
@@ -1124,7 +1138,7 @@ setInterval(keepAwake,60000);
 // 每 30 分鐘讀取網站最前面一小段，比對版本標記；有新版時，等連續 5 分鐘沒人操作、也沒有開著的視窗，才自動重新整理
 // （資料都存在這台電腦，重新整理不會遺失）
 const BUILD=(document.querySelector('meta[name="build"]')||{}).content||'';
-const APP_VER='v1.55';   // 版本號：每次發布時更新
+const APP_VER='v1.56';   // 版本號：每次發布時更新
 let updNew=false,lastInput=Date.now();
 ['pointerdown','keydown','wheel','touchstart'].forEach(ev=>addEventListener(ev,()=>{lastInput=Date.now();},true));
 async function updCheck(){
@@ -1298,6 +1312,7 @@ const defaults={
   syncAt:0,
   leaderOv:{},
   qual:null,         // 人員資格表（中繼站讀取）：{at,list:[{n,no,t,j:'YYYY-MM',r,x}]}
+  schedOv:{},        // 今日勤務表手動修正：{ '2026-12-3': { '16:00–17:00|緊急救護': ['05 江耀軒','12 沈紀衡'] } }
   taskOv:{},         // 即時任務編組手動調整：{ '2026-11-10': [{g,from,to}] }
   taskAuto:true,     // 即時任務編組自動補位
   tab:'duty',
@@ -1313,6 +1328,7 @@ const defaults={
   task:{}            // { '2026-11-6': {a:{'11車#0':'黃家浤'}, out:[], at} }        // 手動指定帶隊官 { '2026-11-5': {day,night} }
 };
 let S=load(), viewOff=0;
+try{applySchedOv();}catch(e){}
 
 function defSeats(v){if(v.type==='摩托車')return 1;if(v.type==='水箱車')return v.name==='11'?5:2;return 2;}
 function migrate(s){
@@ -1343,7 +1359,7 @@ function save(){
 
 // ===== 即時同步（值班台 ⇄ 電視）=====
 // 這些資料會在各台裝置間同步；Google 試算表的資料各裝置自己讀，不在此列
-const SHARED=['qual','taskOv','taskAuto','motoFold','dynMode','dynAt','dynFire','dynEms','lowStaff','vol','awayCols','tvScale','tvDebug','tvReload','unit','vehicles','logs','notes','task','table','leaderOv','headcount','taskTpl','taskNote','taskMemo','duties','slots','roster'];
+const SHARED=['schedOv','qual','taskOv','taskAuto','motoFold','dynMode','dynAt','dynFire','dynEms','lowStaff','vol','awayCols','tvScale','tvDebug','tvReload','unit','vehicles','logs','notes','task','table','leaderOv','headcount','taskTpl','taskNote','taskMemo','duties','slots','roster'];
 let lastShared='',applyingRemote=false,livePulled=false,pushTimer=null,liveState='',liveAt=0;
 function sharedJson(){const o={};SHARED.forEach(k=>o[k]=S[k]);return JSON.stringify(o);}
 function liveShow(st,msg){
@@ -1374,6 +1390,7 @@ async function livePull(){
       applyingRemote=true;
       SHARED.forEach(k=>{if(r.data[k]!==undefined)S[k]=r.data[k];});
       S.sharedAt=r.at;save();applyingRemote=false;
+      applySchedOv();
       unitEl.textContent=S.unit;if(document.activeElement!==notesEl)notesEl.value=S.notes;
       renderCars();renderLogs();renderStats();renderDuty();renderNow();renderLeader();renderHead();
       if(window.tvFit)tvFit();
@@ -1540,14 +1557,15 @@ function renderDuty(){
   document.getElementById('hintDuty').style.visibility=sc?'hidden':'';
   if(sc&&sc.slots.length){
     // 只顯示這一天有人的勤務欄
-    const cols=sc.cols.filter(c=>sc.slots.some(x=>(x.cells[c]||[]).length));
+    const cols=sc.cols.filter(c=>sc.slots.some(x=>(x.cells[c]||[]).length||(x.ovCols||[]).includes(c)));
     const ci=isToday?curSlot(sc,new Date()):-1;
     let h='<tr><th style="width:96px">時段</th>'+cols.map(c=>`<th>${esc(c)}</th>`).join('')+'</tr>';
     const lo=TV&&ci>=0?Math.max(0,ci-1):0,hi=sc.slots.length;
     sc.slots.forEach((x,i)=>{
       if(i<lo||i>=hi)return;
       h+=`<tr class="${i===ci?'cur':(ci>=0&&i<ci?'past':'')}"><td class="t">${x.label.replace(/:00/g,'')}</td>`+
-        cols.map(c=>`<td class="nm">${(x.cells[c]||[]).map(n=>chip(k,n)).join('')}</td>`).join('')+'</tr>';
+        cols.map(c=>{const ovd=(x.ovCols||[]).includes(c),ed=isToday&&!TV;
+          return `<td class="nm${ed?' soed':''}${ovd?' sofix':''}"${ed?` onclick="openSo(${i},'${esc(c).replace(/'/g,'')}')" title="點選可修正此格人員"`:''}>${(x.cells[c]||[]).map(n=>chip(k,n)).join('')}${ovd?'<span class="bu sofx" title="值班台手動修正">修</span>':''}</td>`;}).join('')+'</tr>';
     });
     const el=document.getElementById('duty');el.className='duty sheet';el.innerHTML=h;
     if(isToday)el.querySelector('tr.cur')?.scrollIntoView({block:'center'});
@@ -2267,8 +2285,65 @@ async function fetchBook(id,fallbackNames){
     return {wb,how:'jsonp'};
   }
 }
+// ===== 今日勤務表手動修正（值班台點格子修正，與紙本不符時使用）=====
+// 修正存在共用資料 S.schedOv，套用到各裝置的 S.sched；原本內容保留在 slot.orig0，取消修正時還原
+function applySchedOv(){
+  for(const k of Object.keys(S.sched||{})){const sc=S.sched[k];if(!sc||!sc.slots)continue;
+    sc.slots.forEach(sl=>{if(sl.orig0){Object.entries(sl.orig0).forEach(([c,v])=>{sl.cells[c]=v;});delete sl.orig0;}delete sl.ovCols;});
+    const ov=(S.schedOv||{})[k];if(!ov)continue;
+    Object.entries(ov).forEach(([key,names])=>{const i=key.lastIndexOf('|'),lb=key.slice(0,i),col=key.slice(i+1);
+      const sl=sc.slots.find(x=>x.label===lb);if(!sl)return;
+      sl.orig0=sl.orig0||{};if(!(col in sl.orig0))sl.orig0[col]=[...(sl.cells[col]||[])];
+      sl.cells[col]=[...names];(sl.ovCols=sl.ovCols||[]).push(col);
+      if(!sc.cols.includes(col))sc.cols.push(col);});
+  }
+}
+let soCur=null,soSel=[];
+function openSo(si,col){
+  if(TV)return;const k=keyOf(viewDate()),sc=S.sched[k];if(!sc||viewOff!==0)return;const sl=sc.slots[si];if(!sl)return;
+  soCur={k,si,col};soSel=(sl.cells[col]||[]).map(stripNo);
+  document.getElementById('soTitle').textContent=`📝 修正勤務表｜${sl.label}　${col}`;
+  const o=sl.orig0&&sl.orig0[col];document.getElementById('soOrig').textContent=o?`勤務表原本：${o.length?o.map(n=>fmtNo(k,n)).join('、'):'（空白）'}`:'';
+  document.getElementById('soReset').style.display=sl.orig0?'':'none';
+  soDraw();dSo.showModal();
+}
+function soDraw(){
+  const {k,si,col}=soCur,sl=S.sched[k].slots[si],r=S.rot[k];
+  const on=r?[...r.on].sort((a,b)=>a.no-b.no).map(p=>p.name):[];
+  const extra=[...new Set(Object.values(sl.cells).flat().map(stripNo))].filter(n=>n&&!on.includes(n));
+  const where=n=>Object.entries(sl.cells).filter(([c,l])=>c!==col&&l.some(x=>stripNo(x)===n)).map(([c])=>c);
+  document.getElementById('soList').innerHTML=on.concat(extra).map(n=>{const w=where(n),sel=soSel.includes(n);
+    return `<button class="${sel?'on':''} ${w.length&&!sel?'warn':''}" onclick="soToggle('${esc(n).replace(/'/g,'')}')">${chip(k,n)}<i>${w.length?esc(w.join('、')):'未排勤務'}</i></button>`;}).join('')||'<div class="hint">尚未讀取輪休表</div>';
+}
+function soToggle(n){const i=soSel.indexOf(n);i>=0?soSel.splice(i,1):soSel.push(n);soDraw();}
+// 寫入一個時段的修正：本欄改為 names，這些人從同時段其他欄移出
+function soApply(k,sl,col,names){
+  S.schedOv=S.schedOv||{};const ov=(S.schedOv[k]=S.schedOv[k]||{});
+  const orig=c=>(sl.orig0&&c in sl.orig0)?sl.orig0[c]:(sl.cells[c]||[]);
+  const setCol=(c,list)=>{const key=sl.label+'|'+c,o=orig(c).map(stripNo);
+    if(list.length===o.length&&list.every((x,i)=>stripNo(x)===o[i]))delete ov[key];else ov[key]=list.map(x=>fmtNo(k,stripNo(x)));};
+  setCol(col,names);
+  Object.keys(sl.cells).forEach(c=>{if(c===col)return;const cur=(sl.cells[c]||[]),keep=cur.filter(x=>!names.includes(stripNo(x)));if(keep.length!==cur.length)setCol(c,keep);});
+}
+function soAfter(){
+  const today=dutyKey(new Date());for(const kk of Object.keys(S.schedOv||{}))if(kk!==today)delete S.schedOv[kk];   // 只保留今天
+  for(const kk of Object.keys(S.schedOv||{}))if(!Object.keys(S.schedOv[kk]).length)delete S.schedOv[kk];
+  save();applySchedOv();lastSlot=-1;renderDuty();renderNow();renderCars();renderStats();renderLeader();renderHead();try{dynAutoSoon();}catch(e){}
+}
+function soSave(n){
+  const {k,si,col}=soCur,sc=S.sched[k],names=[...soSel];
+  const before=(sc.slots[si].cells[col]||[]).map(x=>fmtNo(k,stripNo(x))).join('、')||'（空白）';
+  for(let j=si;j<Math.min(sc.slots.length,si+n);j++){applySchedOv();soApply(k,sc.slots[j],col,names);}
+  logEvent('勤務表',`手動修正 ${sc.slots[si].label}${n>1&&sc.slots[si+1]?'、'+sc.slots[si+1].label:''} ${col}：${before}→${names.map(x=>fmtNo(k,x)).join('、')||'（空白）'}`);
+  dSo.close();soAfter();
+}
+function soReset(){
+  const {k,si}=soCur,sl=S.sched[k].slots[si],ov=(S.schedOv||{})[k]||{};
+  Object.keys(ov).forEach(key=>{if(key.startsWith(sl.label+'|'))delete ov[key];});
+  logEvent('勤務表',`取消修正 ${sl.label}，恢復勤務表原本內容`);dSo.close();soAfter();
+}
 function applySched(days,label){
-  Object.assign(S.sched,days);
+  Object.assign(S.sched,days);applySchedOv();
   const lim=Date.now()-60*864e5;
   for(const kk of Object.keys(S.sched)){const [a,b,c]=kk.split('-').map(Number);if(new Date(a,b-1,c)<lim)delete S.sched[kk];}
   const d=new Date();S.schedFile=`${label}（${d.getMonth()+1}/${d.getDate()} ${pad(d.getHours())}:${pad(d.getMinutes())}）`;
