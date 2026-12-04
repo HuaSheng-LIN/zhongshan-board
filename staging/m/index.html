@@ -2,7 +2,7 @@
 <html lang="zh-Hant">
 <head>
 <meta charset="UTF-8">
-<meta name="build" content="6c746c32f256">
+<meta name="build" content="413076473bc4">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <link rel="icon" type="image/svg+xml" href="../../favicon.svg">
 <link rel="icon" type="image/png" sizes="192x192" href="../../icon-192.png">
@@ -216,6 +216,10 @@ html.tv #pTab .tg.tstand::after{font-size:14px;padding:2px 10px}
 #duty td.soed:hover{outline:2px dashed #f6b26b;outline-offset:-3px}
 #duty td.sofix{background:#f6b26b1f}
 #duty .bu.sofx{display:inline-block;margin-left:4px;padding:0 .35em;border-radius:.3em;background:#f6b26b;color:#1b1b1b;font-weight:900;font-size:.72em;line-height:1.35;vertical-align:middle}
+/* 今日上班：役男另計 */
+#mob .mStat em.cons{color:var(--muted);font-style:normal;font-size:13px}
+.bx .cons{font-size:13px;color:var(--muted);margin-top:2px}
+html.tv .bx .cons{font-size:15px}
 /* 即時任務編組：補位標示 */
 #task .bu,#mob .bu{display:inline-block;margin-left:4px;padding:0 .35em;border-radius:.3em;background:#f6b26b;color:#1b1b1b;font-weight:900;font-size:.78em;line-height:1.35;vertical-align:middle;letter-spacing:0}
 #task .pp.ovc{cursor:pointer}
@@ -1143,7 +1147,7 @@ setInterval(keepAwake,60000);
 // 每 30 分鐘讀取網站最前面一小段，比對版本標記；有新版時，等連續 5 分鐘沒人操作、也沒有開著的視窗，才自動重新整理
 // （資料都存在這台電腦，重新整理不會遺失）
 const BUILD=(document.querySelector('meta[name="build"]')||{}).content||'';
-const APP_VER='v1.56';   // 版本號：每次發布時更新
+const APP_VER='v1.57';   // 版本號：每次發布時更新
 let updNew=false,lastInput=Date.now();
 ['pointerdown','keydown','wheel','touchstart'].forEach(ev=>addEventListener(ev,()=>{lastInput=Date.now();},true));
 async function updCheck(){
@@ -2395,13 +2399,17 @@ function crewOf(v,k,slot){
 }
 // 車輛出勤人數：有點選出勤人員時，只計算今日有上班的人（非上班同仁不影響上班與在隊人數）
 function onDutySet(){const r=S.rot[dutyKey(new Date())];return new Set(r?r.on.map(p=>p.name):[]);}
+// 役男不算分隊人力：今日上班、在隊人數、出勤人數、動態表人次都不計入
+function isConscript(p){const q=qualOf(p.name||p);return /役男|替代役/.test((p&&p.t)||'')||!!(q&&q.x);}
+function staffSet(k){const r=S.rot[k||dutyKey(new Date())];return new Set(r?r.on.filter(p=>!isConscript(p)).map(p=>p.name):[]);}
+function conscriptsOn(k){const r=S.rot[k||dutyKey(new Date())];return r?r.on.filter(p=>isConscript(p)):[];}
 function crewCount(v,on){
-  if(v.crewNames&&v.crewNames.length){on=on||onDutySet();return v.crewNames.filter(n=>on.has(n)).length;}
+  if(v.crewNames&&v.crewNames.length){on=on||staffSet();return v.crewNames.filter(n=>on.has(stripNo(n))).length;}   // 只計今日上班的分隊人力（不含役男）
   return v.crewN!=null?v.crewN:(v.seats||0);
 }
 function inBase(k,r){
   const d=new Date(),sc=S.sched[k],slot=sc&&sc.slots.length?sc.slots[curSlot(sc,d)]:null;
-  const onNames=new Set(r.on.map(p=>p.name));
+  const onNames=staffSet(k);   // 今日上班（不含役男）
   const out=new Map(),parts=[];   // 姓名 → 原因（同一人只扣一次）
   let n=0;
   // 1. 出勤車輛：有點選出勤人員就照名單扣（只扣今天上班的人）；沒有名單則用出動時填的人數
@@ -2454,7 +2462,8 @@ function renderHead(){
     return;
   }
   const ib=inBase(k,r);
-  const upBox=`<div class="bx"><div class="k">今日上班</div><div class="v">${r.n}<small>人</small></div></div>`;
+  const cons=conscriptsOn(k).length;
+  const upBox=`<div class="bx"><div class="k">今日上班</div><div class="v">${r.n}<small>人</small></div>${cons?`<div class="cons">另有役男 ${cons} 人</div>`:''}</div>`;
   const low=ib.n<=S.lowStaff;
   const warn=low?`<div class="warn"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2 1 21h22z" fill="#ff3b3b"/><path d="M12 9v5" stroke="#fff" stroke-width="2.6" stroke-linecap="round"/><circle cx="12" cy="17.6" r="1.5" fill="#fff"/></svg>注意人力</div>`:'';
   const inBox=`<div class="bx in ${low?'alert':''}" title="${esc(ib.detail)}"><div class="k">目前在隊</div><div class="v">${ib.n}<small>人</small></div>${warn}</div>`;
@@ -2805,7 +2814,7 @@ function crDraw(){
   document.getElementById('crList').innerHTML=(a.length?'<div class="grp">今日上班</div>'+a.map(btn).join(''):'')+(b.length?'<div class="grp">其他隊員</div>'+b.map(btn).join(''):'')||'<div class="hint">尚未讀取輪休表名冊</div>';
 }
 function crToggle(n){const i=crSel.indexOf(n);i>=0?crSel.splice(i,1):crSel.push(n);crDraw();}
-function crSave(){dp.crew[crCar]=[...crSel];if(crSel.length){const on=onDutySet();dp.sel[crCar]=crSel.filter(n=>on.has(n)).length;}dCrew.close();drawDispatch();}
+function crSave(){dp.crew[crCar]=[...crSel];if(crSel.length){const on=staffSet();dp.sel[crCar]=crSel.filter(n=>on.has(n)).length;}dCrew.close();drawDispatch();}
 function dpSum(){const c=Object.keys(dp.sel),n=c.reduce((a,k)=>a+dp.sel[k],0);
   document.getElementById('dpSum').innerHTML=c.length?`出動 <b>${c.join('＋')}</b>，共 <b>${n}</b> 人`:'尚未選擇車輛';}
 function saveDispatch(){
@@ -2924,11 +2933,11 @@ function dynPayload(){
   const extra=gl.filter(x=>x.item!=='火警'&&x.item!=='救護').map(x=>({item:x.item,veh:x.cars.join('+'),n:x.n}));
   // 目前時段的外出類勤務（休息另列）
   // 已在出勤車輛上的人（例：外出勤務改用 15 車出勤）不重複計入外出勤務列
-  const onCar=new Set(out.flatMap(v=>(v.crewNames||[]).map(stripNo)));
-  if(slot)(S.awayCols||[]).filter(c=>c!=='休息').forEach(c=>{const n=(slot.cells[c]||[]).filter(x=>!onCar.has(stripNo(x))).length;if(n)extra.push({item:c,veh:'',n});});
+  const onCar=new Set(out.flatMap(v=>(v.crewNames||[]).map(stripNo))),staff=staffSet(k);   // 外出、休息人次不含役男
+  if(slot)(S.awayCols||[]).filter(c=>c!=='休息').forEach(c=>{const n=(slot.cells[c]||[]).filter(x=>!onCar.has(stripNo(x))&&staff.has(stripNo(x))).length;if(n)extra.push({item:c,veh:'',n});});
   while(extra.length>3){const a=extra.pop(),b=extra[2];b.item+='、'+a.item;b.veh=[b.veh,a.veh].filter(Boolean).join('+');b.n=(+b.n||0)+(+a.n||0);}
   while(extra.length<3)extra.push({item:'',veh:'',n:''});
-  const rest=slot?(slot.cells['休息']||[]).length:'';
+  const rest=slot?(slot.cells['休息']||[]).filter(x=>staff.has(stripNo(x))).length:'';
   // 派遣科動態表慣例：帶隊官是分隊長時寫「分隊長」，其他寫姓名
   const ldTxt=leader?((leader.t==='分隊長'||leader.no===1)?'分隊長':leader.name):'';
   return {leader:ldTxt,onDuty:r?r.n:'',standby,stopped,rows:rows.concat(extra),rest:rest||'',slot:slot?slot.label:''};
@@ -3283,9 +3292,9 @@ function renderMob(){
     return `<div class="mCar st-${esc(v.status)} ${typ} ${out&&isTrain(v.case)?'c-train':''}"><b>${esc(v.name)}</b><span class="mSt">${esc(v.status)}${out&&v.case?`<em>${esc(v.case)}</em>`:''}</span>${out?`<small>已 ${dur(now-v.since)}</small>`:''}${crew.length?`<div class="mCrew">${crew.map(x=>chip(k,x)).join('')}</div>`:''}</div>`;}).join('')+`</div></section>`;
   // 人力
   if(r){const ib=inBase(k,r),low=ib.n<=S.lowStaff;
-    L+=`<section class="mSec"><h3>人力</h3><div class="mStat"><div><span>今日上班</span><b>${r.n}</b><i>人</i></div><div class="${low?'low':''}"><span>目前在隊</span><b>${ib.n}</b><i>人</i>${low?'<em>⚠ 注意人力</em>':''}</div></div>
+    L+=`<section class="mSec"><h3>人力</h3><div class="mStat"><div><span>今日上班</span><b>${r.n}</b><i>人</i>${conscriptsOn(k).length?`<em class="cons">另有役男 ${conscriptsOn(k).length} 人</em>`:''}</div><div class="${low?'low':''}"><span>目前在隊</span><b>${ib.n}</b><i>人</i>${low?'<em>⚠ 注意人力</em>':''}</div></div>
     <div class="mNight">${(document.getElementById('nightduty')||{}).innerHTML||''}</div>
-    <details data-k="on"${mobOpen.on?' open':''}><summary>今日上班人員（${r.on.length} 人）</summary><div class="mOn">${(document.getElementById('onlist')||{}).innerHTML||''}</div></details></section>`;}
+    <details data-k="on"${mobOpen.on?' open':''}><summary>今日上班人員（${r.on.length-conscriptsOn(k).length} 人${conscriptsOn(k).length?`＋役男 ${conscriptsOn(k).length} 人`:''}）</summary><div class="mOn">${(document.getElementById('onlist')||{}).innerHTML||''}</div></details></section>`;}
   // 勤務表（一次一個時段，可切換）
   if(slot){
     R+=`<section class="mSec"><h3>勤務表<span class="mNav"><span class="mBtn" onclick="mobSlot(-1)">◀</span><b>${esc(slot.label)}</b>${mobSlotOff===0?'<em>目前</em>':`<span class="mBtn mNow" onclick="mobSlotOff=0;renderMob()">回目前</span>`}<span class="mBtn" onclick="mobSlot(1)">▶</span></span></h3>`+
