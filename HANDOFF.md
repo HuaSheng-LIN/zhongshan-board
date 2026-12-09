@@ -157,6 +157,8 @@
 
 ## 原始檔與建置
 
+Drive 備份：使用者 Drive「中山分隊勤務看板／程式備份」（資料夾 ID 1zq8-hzA_Y7nv_QG-lxrA_5q7ykSgVgWz），每次上正式版新增一個「日期_版本」子資料夾，放 src.html、build.py、xlsx.full.min.js、README.md、tests、Code.gs（密碼為預留字樣）、HANDOFF.md。雲端環境重置時，可從 GitHub src/ 或 Drive 備份取回。
+
 自 v1.58 起原始檔放在 repo 的 `src/`（見 src/README.md）：`python3 src/build.py staging` 建測試版、`python3 src/build.py prod` 建正式版；測試在 `src/tests/`。
 
 ## 開發與測試方式
