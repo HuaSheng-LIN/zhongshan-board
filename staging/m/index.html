@@ -2,7 +2,7 @@
 <html lang="zh-Hant">
 <head>
 <meta charset="UTF-8">
-<meta name="build" content="413076473bc4">
+<meta name="build" content="f23b69235bb4">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <link rel="icon" type="image/svg+xml" href="../../favicon.svg">
 <link rel="icon" type="image/png" sizes="192x192" href="../../icon-192.png">
@@ -1147,7 +1147,7 @@ setInterval(keepAwake,60000);
 // 每 30 分鐘讀取網站最前面一小段，比對版本標記；有新版時，等連續 5 分鐘沒人操作、也沒有開著的視窗，才自動重新整理
 // （資料都存在這台電腦，重新整理不會遺失）
 const BUILD=(document.querySelector('meta[name="build"]')||{}).content||'';
-const APP_VER='v1.57';   // 版本號：每次發布時更新
+const APP_VER='v1.58';   // 版本號：每次發布時更新
 let updNew=false,lastInput=Date.now();
 ['pointerdown','keydown','wheel','touchstart'].forEach(ev=>addEventListener(ev,()=>{lastInput=Date.now();},true));
 async function updCheck(){
@@ -1845,6 +1845,12 @@ function autoTask(k,sc){
         const trio=is11&&trioRe.test(x.role);
         const needSen=trio&&hasQual&&!g.rows.filter(y=>trioRe.test(y.role)).some(y=>y.names.some(m=>m&&m!==n&&!away(m,g)&&isSenior(m)));
         const got=pick(g,ri,needSen?seniorFirst:(is11?seniorFirst:juniorFirst));
+        // 駕駛找不到人：改由同車其他可駕駛的人員擔任（例：15 車駕駛被調去 11 車，瞄子手改當駕駛，15 車仍可出勤）
+        if(!got&&isDrv(x.role)){
+          const c=[];g.rows.forEach((y,yri)=>{if(y===x||isDrv(y.role)||/指揮/.test(y.role))return;
+            y.names.forEach((m,ypi)=>{if(m&&!away(m,g)&&!noCrew(m)&&!noDrive(m,g.g))c.push({n:m,ri:yri,pi:ypi});});});
+          if(c.length){c.sort((a,b)=>juniorFirst(a.n,b.n));const m=c[0];g.rows[m.ri].names[m.pi]='';put(g,ri,pi,m.n,from);return;}
+        }
         if(!got){                                         // 找不到人：保留原本人員與狀態
           // 例外：目前時段在 91 車當班的人不會同時在別台車，位置改為空白（顯示「—」）
           if(n&&(on91.has(stripNo(n))||badDrv||busyNot(stripNo(n),g))){x.names[pi]='';changes.push({g:g.g,from:n,to:''});}   // 91 當班、役男、已隨其他車出勤 → 不重複顯示
