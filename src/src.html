@@ -1118,7 +1118,7 @@ setInterval(keepAwake,60000);
 // 每 30 分鐘讀取網站最前面一小段，比對版本標記；有新版時，等連續 5 分鐘沒人操作、也沒有開著的視窗，才自動重新整理
 // （資料都存在這台電腦，重新整理不會遺失）
 const BUILD=(document.querySelector('meta[name="build"]')||{}).content||'';
-const APP_VER='v1.58';   // 版本號：每次發布時更新
+const APP_VER='v1.59';   // 版本號：每次發布時更新
 let updNew=false,lastInput=Date.now();
 ['pointerdown','keydown','wheel','touchstart'].forEach(ev=>addEventListener(ev,()=>{lastInput=Date.now();},true));
 async function updCheck(){
@@ -1466,7 +1466,10 @@ function parseSched(wb, XLSX){
         }
       });
       blk.forEach(r=>{if(r[0]==='勤務備註')memo=r[1];else if(r[0]==='備註')note=r[1];else if(r[0]==='確認')check=r[1];});
-      days[key]={cols:cols.map(c=>c[1]),slots,groups,memo,note,check,sheet:sn};
+      // 同一天出現多段（勤務表程式重複產生時）：採用人員最多的那段，避免被後面的空白段蓋掉
+      const fill=slots.reduce((t,x)=>t+Object.values(x.cells).reduce((a,l)=>a+l.length,0),0)+groups.reduce((t,g)=>t+g.rows.filter(r=>r.name).length,0);
+      if(days[key]&&(days[key].fill||0)>fill)return;
+      days[key]={cols:cols.map(c=>c[1]),slots,groups,memo,note,check,sheet:sn,fill};
     });
   });
   return days;
