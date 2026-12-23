@@ -8,6 +8,7 @@
 <link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
 <link rel="apple-touch-icon" href="icon-180.png">
 <link rel="manifest" href="manifest.webmanifest">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Serif+TC:wght@700;900&display=swap&text=%E6%96%B0%E7%AB%B9%E5%B8%82%E6%B6%88%E9%98%B2%E5%B1%80%E7%AC%AC%E4%B8%80%E5%A4%A7%E9%9A%8A%E4%B8%AD%E5%B1%B1%E5%88%86">
 <meta name="theme-color" content="#d62828">
 <title>中山分隊 勤務看板</title>
 <style>
@@ -755,6 +756,50 @@ html.tv #cars .car .crew .vcrew.in .pc{font-size:16px!important}
 #cars .vgroup.vfold{flex:0 0 auto!important;overflow:visible}
 #cars .vgroup>.cars{min-height:0;height:100%;grid-auto-rows:minmax(0,1fr)}
 #cars .car{min-height:0!important;max-height:100%}
+/* ===== v1.60 上方標題列：徽章＋單位、日期＋七日天氣、時間 ===== */
+#brand{display:flex;align-items:center;gap:16px;flex:none}
+#brand .emb{width:92px;height:92px;flex:none;filter:drop-shadow(0 0 6px #0008)}
+#brand .b1,#unit{font-family:"Noto Serif TC","PMingLiU","新細明體","DFKai-SB","標楷體",serif}
+#brand .b1{font-size:26px;font-weight:700;color:#ffd9d9;letter-spacing:2px;line-height:1.2;white-space:nowrap}
+#unit{font-size:54px;font-weight:900;line-height:1.05;letter-spacing:6px;white-space:nowrap}
+#wx{flex:1;display:flex;justify-content:center;align-items:center;min-width:0;color:#e8eef8}
+#wx *{white-space:nowrap}
+#wx .dt{text-align:center;padding-right:16px;margin-right:14px;border-right:2px solid #ffffff30}
+#wx.nodays .dt{border-right:0;margin-right:0;padding-right:0}
+#wx .dt .y{font-size:22px;color:#cfd8e6}
+#wx .dt .d{font-size:44px;font-weight:800;line-height:1.1}
+#wx .dt .w{font-size:26px;font-weight:700;color:#ffd27a}
+#wx .days{display:flex;gap:5px}
+#wx .day{width:84px;text-align:center;background:#ffffff12;border-radius:10px;padding:5px 0}
+#wx .day.t{background:#ffffff26;outline:2px solid #ffd27a}
+#wx .day .n{font-size:18px;font-weight:700}
+#wx .day .i{font-size:30px;line-height:1.15}
+#wx .day .tp{font-size:20px;font-weight:700}
+#wx .day .tp s{text-decoration:none;color:#9fc3ff;font-weight:500}
+#wx .day .r{font-size:15px;color:#8fd0ff}
+#wx .warn{margin-left:10px;background:#c62828;color:#fff;font-weight:800;font-size:19px;border-radius:10px;padding:8px 10px;box-shadow:0 0 12px #ff3b3b88;line-height:1.3;text-align:center}
+#wx .warn.stale{background:#0006;color:#cfd8ea;font-weight:400;font-size:14px;box-shadow:none}
+.clock{margin-left:0}
+#time{font-size:86px;letter-spacing:3px}
+#date{display:none}
+/* 今日帶隊官：移到「今日上班人員」最上方 */
+#pHead .leader{margin:0 0 10px;min-width:0;flex-direction:row;flex-wrap:wrap;align-items:center;justify-content:center;gap:4px 12px;
+  background:linear-gradient(90deg,#5a3a00,#3a2600);border:2px solid #ffb703;border-radius:12px;padding:8px 14px;box-shadow:0 0 14px #ffb70355}
+#pHead .leader .k{font-size:21px;color:#ffe9b0;font-weight:700;white-space:nowrap}
+#pHead .leader .m{font-size:40px;color:#ffd166;white-space:nowrap}
+#pHead .leader .s{font-size:18px;white-space:nowrap}
+#pHead .leader .w:empty,#pHead .leader .s:empty{display:none}
+#pHead #appSub{text-align:center;font-size:14px;margin-top:8px}
+/* 即時任務編組：紅色標題列＋粗紅框 */
+html.tv #pTab,#pDuty.taskOn{background:linear-gradient(180deg,#2a1012,#141a2a 40%);border:4px solid #e5383b;box-shadow:0 0 22px #e5383b77}
+html.tv #pTab>h2{margin:-12px -14px 8px;padding:6px 14px;background:linear-gradient(90deg,#c1121f,#e5383b);color:#fff;font-size:30px;font-weight:800;border-radius:8px 8px 0 0;letter-spacing:2px}
+html.tv #pTab>h2 .bar{display:none}
+#pTab h2 .auto{font-size:18px;font-weight:600;letter-spacing:0;color:#ffe3e3;margin-left:8px}
+#pDuty.taskOn>h2{margin:-12px -14px 8px;padding:6px 12px 0;background:linear-gradient(90deg,#c1121f,#e5383b);border-radius:8px 8px 0 0}
+#pDuty.taskOn #tabTask.on{background:#fff;border-color:#fff;color:#c1121f;font-size:20px;font-weight:800}
+#pDuty.taskOn h2 .hint{color:#ffe3e3}
+.autoN{font-size:17px;color:#ffd0d0;font-weight:600;margin:0 0 6px 4px}
+html.tv .autoN{display:none!important}
 </style>
 </head>
 <body>
@@ -763,17 +808,8 @@ html.tv #cars .car .crew .vcrew.in .pc{font-size:16px!important}
 <div id="unauthBar" hidden><span id="ubText">⚠ 本電腦未經授權。請改用唯讀版</span><button class="ubRO" onclick="openRO('tv/')">📺 開啟電視版</button><button class="ubRO" onclick="openRO('m/')">📱 開啟行動版</button>
   <span class="ubKey">值班台請輸入同步密碼<input id="ubKey" type="password" autocomplete="off" placeholder="同步密碼" onkeydown="if(event.key==='Enter')ubSave()"><button onclick="ubSave()">確定</button><span id="ubMsg"></span></span></div>
 <header>
-  <div class="logo">🚒</div>
-  <div>
-    <div id="unit" spellcheck="false"></div>
-    <div class="hint" id="appSub">消防勤務看板 · 值班台</div>
-  </div>
-  <div class="leader" onclick="openLeader()" title="點擊可手動指定帶隊官">
-    <div class="k">今日帶隊官</div>
-    <div class="m" id="ldMain">—</div>
-    <div class="s" id="ldSub"></div>
-    <div class="w" id="ldWarn"></div>
-  </div>
+  <div id="brand"><img class="emb" alt="" src="data:image/png;base64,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"><div class="bt"><div class="b1">新竹市消防局第一大隊</div><div id="unit" spellcheck="false"></div></div></div>
+  <div id="wx"><div class="dt"><div class="y" id="dY"></div><div class="d" id="dMD"></div><div class="w" id="dW"></div></div><div class="days" id="wxDays"></div><div class="warn" id="wxWarn" hidden></div></div>
   <div class="clock">
     <div id="time">--:--:--</div>
     <div id="date"></div>
@@ -798,16 +834,23 @@ html.tv #cars .car .crew .vcrew.in .pc{font-size:16px!important}
       </section>
       <section id="pHead" class="panel">
         <h2><span class="bar"></span>今日上班人員 <span id="sync" onclick="syncOnline(true)" title="點擊立即同步">—</span></h2>
+        <div class="leader" onclick="openLeader()" title="點擊可手動指定帶隊官">
+    <div class="k">今日帶隊官</div>
+    <div class="m" id="ldMain">—</div>
+    <div class="s" id="ldSub"></div>
+    <div class="w" id="ldWarn"></div>
+  </div>
         <div class="hc2" id="hc2"></div>
         <div class="nightduty" id="nightduty"></div>
         <div class="onlist" id="onlist"></div>
         <div class="hc2 tvin" id="hcIn"></div>
+        <div class="hint" id="appSub">消防勤務看板 · 值班台</div>
       </section>
     </div>
   </div>
   <div class="rgt">
     <section id="pDuty" class="panel">
-      <h2><span class="tabs"><button id="tabDuty" onclick="setTab('duty')">📋 今日勤務表</button><button id="tabTask" onclick="setTab('task')">🔥 即時任務編組</button><button id="tabNotes" onclick="setTab('notes')">📝 交接事項</button><button id="tabLogs" onclick="setTab('logs')" style="display:none">出勤紀錄</button></span>
+      <h2><span class="tabs"><button id="tabTask" onclick="setTab('task')">🔥 即時任務編組</button><button id="tabDuty" onclick="setTab('duty')">📋 今日勤務表</button><button id="tabNotes" onclick="setTab('notes')">📝 交接事項</button><button id="tabLogs" onclick="setTab('logs')" style="display:none">出勤紀錄</button></span>
         <span id="viewDay" class="hint"></span>
         <span class="acts" id="actsDuty">
           <button class="act" onclick="shiftView(-1)">◀ 前一天</button>
@@ -818,7 +861,7 @@ html.tv #cars .car .crew .vcrew.in .pc{font-size:16px!important}
         <span class="acts" id="actsLogs" style="display:none"><button class="act pri" onclick="openCase()">＋ 新增出勤</button></span></h2>
       <div class="scroll grow" id="wrapDuty"><table class="duty" id="duty"></table></div>
       <div class="hint" style="margin-top:6px" id="hintDuty">點儲存格可選擇人員（當日上班人員排在最前面），會自動儲存。<a href="#" onclick="clearTable();return false" style="color:var(--muted)">清空此日班表</a></div>
-      <div class="scroll grow" id="wrapTask"><div id="task"></div></div>
+      <div class="scroll grow" id="wrapTask"><div class="autoN" id="autoN">🔥 即時任務編組（已由系統自動補位）</div><div id="task"></div></div>
       <div class="hint" style="margin-top:6px" id="hintTask"></div>
       <div class="grow col2" id="wrapLogs">
         <div class="stats" id="stats"></div>
@@ -1118,7 +1161,7 @@ setInterval(keepAwake,60000);
 // 每 30 分鐘讀取網站最前面一小段，比對版本標記；有新版時，等連續 5 分鐘沒人操作、也沒有開著的視窗，才自動重新整理
 // （資料都存在這台電腦，重新整理不會遺失）
 const BUILD=(document.querySelector('meta[name="build"]')||{}).content||'';
-const APP_VER='v1.59';   // 版本號：每次發布時更新
+const APP_VER='v1.60';   // 版本號：每次發布時更新
 let updNew=false,lastInput=Date.now();
 ['pointerdown','keydown','wheel','touchstart'].forEach(ev=>addEventListener(ev,()=>{lastInput=Date.now();},true));
 async function updCheck(){
@@ -1295,7 +1338,7 @@ const defaults={
   schedOv:{},        // 今日勤務表手動修正：{ '2026-12-3': { '16:00–17:00|緊急救護': ['05 江耀軒','12 沈紀衡'] } }
   taskOv:{},         // 即時任務編組手動調整：{ '2026-11-10': [{g,from,to}] }
   taskAuto:true,     // 即時任務編組自動補位
-  tab:'duty',
+  tab:'task',
   taskTpl:[
     {g:'11車',roles:['指揮官','駕駛','聯絡員','瞄子手（清潔2樓備勤室）','瞄子手（清潔2樓備勤室）']},
     {g:'91車',roles:['駕駛','救護員']},
@@ -1322,6 +1365,8 @@ function migrate(s){
   }
   // v21：右側分頁改版，預設顯示今日勤務表
   if(!s.v21){s.tab='duty';s.v21=1;}
+  // v1.60：值班台分頁改為「即時任務編組」優先，升級時切一次到任務編組
+  if(!s.tab160){s.tab160=1;s.tab='task';}
   // v20：車輛預設出勤人數
   s.vehicles.forEach(v=>{if(v.seats==null)v.seats=defSeats(v);});
   return s;
@@ -1495,14 +1540,41 @@ function dutyOfName(slot,name){if(!slot)return '';const nm=stripNo(name);
 
 // ===== 時鐘 =====
 let lastSlot=-1,lastKey='',lastLd=-1;
+let lastDD=-1;
 function tick(){
   const d=new Date();
   document.getElementById('time').textContent=pad(d.getHours())+':'+pad(d.getMinutes())+':'+pad(d.getSeconds());
   document.getElementById('date').textContent=`民國 ${d.getFullYear()-1911} 年 ${d.getMonth()+1} 月 ${d.getDate()} 日（${WD[d.getDay()]}）`;
+  if(d.getDate()!==lastDD){lastDD=d.getDate();document.getElementById('dY').textContent=`民國${d.getFullYear()-1911}年`;document.getElementById('dMD').textContent=`${d.getMonth()+1}月${d.getDate()}日`;document.getElementById('dW').textContent='星期'+WD[d.getDay()];renderWx();}
   const k=dutyKey(d),sc=S.sched[k],si=sc?'s'+curSlot(sc,d):slotIndex(d);
   if(si!==lastSlot||k!==lastKey){if(k!==lastKey){viewOff=0;}lastSlot=si;lastKey=k;renderDuty();renderNow();renderCars();renderLogs();renderStats();renderHead();}
   if(d.getSeconds()%30===0){renderCars();autoCheck();}
   if(d.getSeconds()===0||lastLd<0){lastLd=1;renderLeader();}
+}
+
+// ===== 天氣（中央氣象署 新竹市北區一週預報；經「天氣中繼站」每 30 分鐘取一次）=====
+const WX_URL='';   // 天氣中繼站（Google Apps Script 網頁應用程式）網址；空白＝不顯示天氣
+const WX_KEY='zhongshanDutyBoard.wx';
+let WXD=null;try{WXD=JSON.parse(localStorage.getItem(WX_KEY)||'null');}catch(e){}
+function wxIcon(t){t=t||'';return /雷/.test(t)?'⛈️':/雪/.test(t)?'❄️':/雨/.test(t)?'🌧️':/霧/.test(t)?'🌫️':/晴/.test(t)&&/雲/.test(t)?'🌤️':/晴/.test(t)?'☀️':/陰/.test(t)?'☁️':/雲/.test(t)?'⛅':'🌡️';}
+function renderWx(){
+  const box=document.getElementById('wxDays'),wx=document.getElementById('wx'),wn=document.getElementById('wxWarn');if(!box)return;
+  const d=new Date(),td=`${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`;
+  const days=(WXD&&Array.isArray(WXD.days)?WXD.days:[]).filter(x=>x&&x.d>=td).slice(0,7);
+  const v=x=>x==null||x===''?'–':esc(String(x));
+  box.innerHTML=days.map(x=>{const t=x.d===td,dd=new Date(x.d+'T00:00:00');
+    return `<div class="day${t?' t':''}" title="${esc(x.wx||'')}"><div class="n">${t?'今天':'週'+WD[dd.getDay()]}</div><div class="i">${wxIcon(x.wx)}</div><div class="tp">${v(x.hi)}°<s>/${v(x.lo)}°</s></div><div class="r">☂${v(x.pop)}%</div></div>`;}).join('');
+  wx.classList.toggle('nodays',!days.length);
+  const age=WXD&&WXD.at?Date.now()-Date.parse(WXD.at):Infinity,warn=(WXD&&Array.isArray(WXD.warn)?WXD.warn:[]).slice(0,2);
+  if(days.length&&warn.length&&age<6*3600e3){wn.hidden=false;wn.className='warn';wn.innerHTML=warn.map(w=>'⚠ '+esc(w)).join('<br>');}
+  else if(days.length&&age>3*3600e3){const a=new Date(Date.parse(WXD.at));wn.hidden=false;wn.className='warn stale';wn.innerHTML=`天氣更新於<br>${a.getMonth()+1}/${a.getDate()} ${pad(a.getHours())}:${pad(a.getMinutes())}`;}
+  else wn.hidden=true;
+}
+async function wxPull(){
+  if(!WX_URL||MOBILE)return;
+  try{const r=await fetch(WX_URL+(WX_URL.includes('?')?'&':'?')+'action=wx',{cache:'no-store'});const j=await r.json();
+    if(j&&Array.isArray(j.days)&&j.days.length){WXD=j;localStorage.setItem(WX_KEY,JSON.stringify(j));}}catch(e){}
+  renderWx();
 }
 
 // ===== 目前勤務 =====
@@ -1590,7 +1662,7 @@ function autoFit(root,max,min,mode){
 function autoFitAll(){
   requestAnimationFrame(()=>{
     autoFit(document.getElementById('duty'),TV?23.5:22.5,15,'td');
-    autoFit(document.getElementById('task'),TV?26:21,15,'p');
+    autoFit(document.getElementById('task'),TV?30:24,15,'p');
     autoFit(document.getElementById('onlist'),24,15,'list');
   });
 }
@@ -1625,8 +1697,11 @@ async function renderHist(fetchIt){
   if(histCat)ev=ev.filter(e=>e.cat===histCat);
   document.getElementById('histBody').innerHTML=ev.length?ev.map(e=>`<tr><td class="ht">${esc(String(e.t).slice(11))}</td><td><span class="htag c-${esc(e.cat)}">${esc(e.cat)}</span></td><td>${esc(e.msg)}${e.pending?' <small class="hp">尚未上傳</small>':''}</td><td class="hw">${esc(e.who)}</td></tr>`).join(''):'<tr><td colspan="4" class="hint" style="padding:14px">這一天沒有紀錄</td></tr>';
 }
+// 「已由系統自動補位」提示：有勤務表編組且開啟自動補位時才顯示
+function autoNote(on){['autoN','autoTv'].forEach(id=>{const e=document.getElementById(id);if(e)e.style.display=on?'':'none';});}
 function showTab(){
-  const t=['duty','task','notes'].includes(S.tab)?S.tab:'duty';
+  const t=['duty','task','notes'].includes(S.tab)?S.tab:'task';
+  {const pd=document.getElementById('pDuty');if(pd)pd.classList.toggle('taskOn',t==='task'&&!TV);}
   [['tabDuty','duty'],['tabTask','task'],['tabNotes','notes']].forEach(([id,v])=>{const e=document.getElementById(id);if(e)e.className=t===v?'on':'';});
   for(const [id,show] of [['wrapDuty',t==='duty'],['hintDuty',t==='duty'],['wrapTask',t==='task'],['hintTask',t==='task'],['wrapNotes',t==='notes'],['wrapLogs',false]]){
     const e=document.getElementById(id);if(e)e.style.display=show?'':'none';}
@@ -1989,6 +2064,7 @@ function renderTaskSheet(k,sc){
 function renderTask(){
   const k=keyOf(viewDate()),t=S.task[k]||{a:{},out:[]};
   const sc=S.sched[k];
+  autoNote(!!(sc&&sc.groups.length)&&S.taskAuto!==false);
   if(sc&&sc.groups.length){renderTaskSheet(k,sc);return;}
   document.getElementById('hintTask').innerHTML='點名字格子即可從當日上班人員中選人，有變動直接改。<span id="taskAt"></span>　<a href="#" onclick="clearTask();return false" style="color:var(--muted)">清空此日編組</a>';
   const groups=S.taskTpl.map((g,gi)=>{
@@ -3317,6 +3393,7 @@ if(TV)document.title=MOBILE?'中山分隊 勤務看板（行動版）':'中山�
 (()=>{const e=document.getElementById('appSub');if(e){e.textContent=`消防勤務看板 · ${MOBILE?'行動版（唯讀）':TV?'電視版（唯讀）':'值班台'} · ${APP_VER}`;e.title='版本 '+APP_VER+(BUILD&&BUILD!=='__BUILD__'?'（'+BUILD+'）':'');}})();
 if(STAGE){document.title='【測試】'+document.title;const r=document.createElement('div');r.className='stageRibbon';r.textContent='🧪 測試環境（不影響正式看板與派遣表）';document.body.appendChild(r);}
 livePull();setInterval(livePull,MOBILE?30000:TV?15000:60000);
+wxPull();setInterval(wxPull,30*60000);
 unauthShow();
 document.getElementById('dSet').addEventListener('close',()=>{adminUntil=0;});
 if(!TV){logEvent('系統','看板開啟（'+APP_VER+'）');setTimeout(logFlush,8000);}
@@ -3331,9 +3408,9 @@ if(TV){
     S.tab='duty';showTab();
     $('pDuty').querySelector('.tabs').outerHTML='<span class="bar"></span>今日勤務表';
     const pTab=document.createElement('section');pTab.id='pTab';pTab.className='panel';
-    pTab.innerHTML='<h2><span class="bar"></span>🔥 即時任務編組</h2>';
+    pTab.innerHTML='<h2><span class="bar"></span>🔥 即時任務編組<span class="auto" id="autoTv">（已由系統自動補位）</span></h2>';
     const wt=$('wrapTask');pTab.appendChild(wt);wt.style.display='';
-    document.querySelector('.rgt').appendChild(pTab);
+    document.querySelector('.rgt').prepend(pTab);
     ['wrapLogs','wrapNotes','actsLogs','hintTask','hintDuty'].forEach(id=>{const e=$(id);if(e)e.style.display='none';});
   })();
   window.showTab=()=>{};
