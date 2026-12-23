@@ -1770,6 +1770,10 @@ function autoTask(k,sc){
     if(awayDuty(dutyOfName(slot,nm)))return true;
     if(on91.has(nm)&&!(g&&gNo(g.g)==='91'))return true;   // 目前時段在 91 車當班
     return busyNot(nm,g);};
+  // v1.60：目前時段休息班的人不顯示在即時任務編組（找不到人替補時位置留空「—」）；出勤中車輛的實際人員與值班台手動指定者除外
+  const restNow=n=>!!n&&!!slot&&dutyOfName(slot,stripNo(n))==='休息';
+  const hideRest=()=>{const man=new Set(((S.taskOv||{})[k]||[]).map(o=>o.to).filter(Boolean));
+    G.forEach(g=>{if(g.outCrew)return;g.rows.forEach(x=>{x.names=x.names.map(n=>restNow(n)&&!man.has(stripNo(n))?'':n);});});};
   const noCrew=nm=>{const q=qualOf(nm),p=rp(nm);return !!(q&&q.x)||/役男|替代役/.test((p&&p.t)||(q&&q.t)||'');};
   // 工作用編組：names＝目前人員，orig＝試算表原本的人員（手動調整後以調整為準）
   const ov=(S.taskOv||{})[k]||[];
@@ -1808,7 +1812,7 @@ function autoTask(k,sc){
   // 帶隊官不在（休息、外出…）時，以在場幹部中番號最小者為首席
   {const pc=r?r.on.filter(p=>p.no>=1&&p.no<=4&&!noCrew(p.name)&&!away(p.name,null)).sort((a,b)=>a.no-b.no).map(p=>p.name):[];if(!pc.includes(ld)&&pc.length)ld=pc[0];}
   const noDrive=driveBanFn(k,ld,n=>!noCrew(n)&&!away(n,null));
-  if(S.taskAuto===false)return {G,fills,changes,off:true,away:(n,g)=>away(n,g||null),noDrive};
+  if(S.taskAuto===false){hideRest();return {G,fills,changes,off:true,away:(n,g)=>away(n,g||null),noDrive};}
   const where=n=>{const res=[];G.forEach(g=>g.rows.forEach((x,ri)=>x.names.forEach((y,pi)=>{if(y===n)res.push({g,ri,pi});})));return res;};
   const assigned=n=>where(n).length>0;
   const eligible=n=>!!n&&!noCrew(n)&&!away(n,null);
@@ -1933,6 +1937,7 @@ function autoTask(k,sc){
       }
     }
   }
+  hideRest();
   return {G,fills,changes,away:(n,g)=>away(n,g||null),noDrive,stand15:!!(g15s&&g15s.stand)};
 }
 // 依自動補位結果檢查是否需要重畫（車輛出勤、時段變更、狀態改變時）
@@ -2046,9 +2051,7 @@ function renderTaskSheet(k,sc){
     const wt=g.rows.reduce((t,r)=>{const n=(r.names||splitPeople(r.name)).length;return t+(n>1?1+0.9*(n-1):1);},0);
     return {h:`<div class="tg${wt<=1?' tg1':''}${g0.stand?' tstand':''}" style="--gc:${gColor(g.g)};flex-grow:${wt}"><div class="gn">${gLabel(g.g)}</div><div>${rows}</div></div>`,n:wt+1,g:g.g};
   });
-  // 休息：今日勤務表目前時段的休息班人員（只在今天顯示），放在火警值班上面
-  if(slot){const rest=(slot.cells['休息']||[]).filter(Boolean),rws=Math.min(3,Math.max(1,Math.ceil(rest.length/4))),wt=rws*1.05;
-    groups.push({h:`<div class="tg trest rows${rws}${rws===1?' tg1':''}" style="--gc:${gColor('休息')};flex-grow:${wt}"><div class="gn">休<br>息</div><div><div class="tr"><div class="p ${rest.length?'':'empty'}">${rest.length?rest.map(n=>`<span class="pp">${chip(k,n)}</span>`).join(''):'—'}</div></div></div></div>`,n:wt+1,g:'休息'});}
+  // v1.60：不再另列「休息」欄（休息班人員看下方今日勤務表）
   const tot=groups.reduce((a,x)=>a+x.n,0),cols=[[],[]];let acc=0;
   groups.forEach(x=>{const c=(acc<tot/2&&acc+x.n/2<=tot/2+1)?0:1;if(c===0)acc+=x.n;else acc=1e9;cols[c].push(x.h);});
   // 未編組（對照輪休表）
