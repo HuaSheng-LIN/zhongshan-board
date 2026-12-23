@@ -2,7 +2,7 @@
 <html lang="zh-Hant">
 <head>
 <meta charset="UTF-8">
-<meta name="build" content="ad460510edd1">
+<meta name="build" content="df30c22b4dc7">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <link rel="icon" type="image/svg+xml" href="../favicon.svg">
 <link rel="icon" type="image/png" sizes="192x192" href="../icon-192.png">
@@ -1576,7 +1576,7 @@ function tick(){
 }
 
 // ===== 天氣（中央氣象署 新竹市北區一週預報；經「天氣中繼站」每 30 分鐘取一次）=====
-const WX_URL='';   // 天氣中繼站（Google Apps Script 網頁應用程式）網址；空白＝不顯示天氣
+const WX_URL='https://script.google.com/macros/s/AKfycbw7bSFYp_JeQy2YAtCWXhs262yVXEQo0v9JerTjrCWAY6cJuo-jc6MV2mZ3v4Y_HiGNAA/exec';   // 天氣中繼站（Google Apps Script 網頁應用程式）網址；空白＝不顯示天氣
 const WX_KEY='zhongshanDutyBoard.wx';
 let WXD=null;try{WXD=JSON.parse(localStorage.getItem(WX_KEY)||'null');}catch(e){}
 function wxIcon(t){t=t||'';return /雷/.test(t)?'⛈️':/雪/.test(t)?'❄️':/雨/.test(t)?'🌧️':/霧/.test(t)?'🌫️':/晴/.test(t)&&/雲/.test(t)?'🌤️':/晴/.test(t)?'☀️':/陰/.test(t)?'☁️':/雲/.test(t)?'⛅':'🌡️';}
@@ -1586,7 +1586,7 @@ function renderWx(){
   const days=(WXD&&Array.isArray(WXD.days)?WXD.days:[]).filter(x=>x&&x.d>=td).slice(0,7);
   const v=x=>x==null||x===''?'–':esc(String(x));
   box.innerHTML=days.map(x=>{const t=x.d===td,dd=new Date(x.d+'T00:00:00');
-    return `<div class="day${t?' t':''}" title="${esc(x.wx||'')}"><div class="n">${t?'今天':'週'+WD[dd.getDay()]}</div><div class="i">${wxIcon(x.wx)}</div><div class="tp">${v(x.hi)}°<s>/${v(x.lo)}°</s></div><div class="r">☂${v(x.pop)}%</div></div>`;}).join('');
+    return `<div class="day${t?' t':''}" title="${esc(x.wx||'')}"><div class="n">${t?'今天':'週'+WD[dd.getDay()]}</div><div class="i">${wxIcon(x.wx)}</div><div class="tp">${v(x.hi)}°<s>/${v(x.lo)}°</s></div><div class="r">☂${x.pop==null||x.pop===''?'—':esc(String(x.pop))+'%'}</div></div>`;}).join('');
   wx.classList.toggle('nodays',!days.length);
   const age=WXD&&WXD.at?Date.now()-Date.parse(WXD.at):Infinity,warn=(WXD&&Array.isArray(WXD.warn)?WXD.warn:[]).slice(0,2);
   if(days.length&&warn.length&&age<6*3600e3){wn.hidden=false;wn.className='warn';wn.innerHTML=warn.map(w=>'⚠ '+esc(w)).join('<br>');}
