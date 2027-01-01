@@ -2,7 +2,7 @@
 <html lang="zh-Hant">
 <head>
 <meta charset="UTF-8">
-<meta name="build" content="e5fe79ffcb4f">
+<meta name="build" content="40c5d64c38fc">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <link rel="icon" type="image/svg+xml" href="../../favicon.svg">
 <link rel="icon" type="image/png" sizes="192x192" href="../../icon-192.png">
@@ -917,7 +917,7 @@ html.tv .autoN{display:none!important}
   <div class="menu" style="margin-bottom:12px"><button onclick="dImp.close();syncOnline(true)">🔄 立即從 Google 試算表同步</button></div>
   <div class="hint" style="font-size:14px;margin-bottom:6px">看板會自動每 <span id="impEvery"></span> 分鐘從 Google 試算表更新。網路有問題時，也可以手動下載檔案讀取：</div>
   <div class="hint" style="font-size:15px;line-height:1.8">
-    1. 打開 Google 試算表「115年中山分隊輪休預定表」<br>
+    1. 打開本年度的 Google 試算表「○○○年中山分隊輪休預定表」（例：116年中山分隊輪休預定表）<br>
     2. 上方選單「檔案」→「下載」→「Microsoft Excel (.xlsx)」<br>
     3. 在下面選擇剛下載的檔案。輪休預定表、火警任務編組表（勤務表）都可以，會自動判斷
   </div>
@@ -1194,7 +1194,7 @@ setInterval(keepAwake,60000);
 // 每 30 分鐘讀取網站最前面一小段，比對版本標記；有新版時，等連續 5 分鐘沒人操作、也沒有開著的視窗，才自動重新整理
 // （資料都存在這台電腦，重新整理不會遺失）
 const BUILD=(document.querySelector('meta[name="build"]')||{}).content||'';
-const APP_VER='v1.61';   // 版本號：每次發布時更新
+const APP_VER='v1.62';   // 版本號：每次發布時更新
 let updNew=false,lastInput=Date.now();
 ['pointerdown','keydown','wheel','touchstart'].forEach(ev=>addEventListener(ev,()=>{lastInput=Date.now();},true));
 async function updCheck(){
@@ -2251,7 +2251,7 @@ function cellStatus(v){
 }
 let parsedRot=null;
 function parseRotation(wb,years){   // years：只保留這些西元年的資料（各年度輪休表各自一份檔案）
-  const out={},months=[],monthPeople={};const now=new Date();
+  const out={},months=[],monthPeople={},byYm={},blanks=[];const now=new Date();
   wb.SheetNames.forEach(sn=>{
     const mm=sn.trim().match(/^(\d{1,2})月$/);if(!mm)return;const mon=+mm[1];
     const rows=XLSX.utils.sheet_to_json(wb.Sheets[sn],{header:1,raw:false,defval:''}).map(r=>r.map(c=>String(c??'').trim()));
@@ -2269,16 +2269,19 @@ function parseRotation(wb,years){   // years：只保留這些西元年的資料
     const endRow=rows.findIndex((r,i)=>i>dRow&&r[0].startsWith('值宿'));
     const nRow=rows.findIndex((r,i)=>i>dRow&&r[0].startsWith('上班戰力'));
     const dayRow=nRow>=0&&/白天/.test(rows[nRow+1][2])?nRow+1:-1;
-    const people=rows.slice(dRow+1,endRow<0?undefined:endRow).filter(r=>/^\d+$/.test(r[1])&&r[2])
+    // 有番號就算（姓名空白的先留著，例：新進人員還沒填名字、下個月底稿還沒填姓名），最後再補姓名
+    const people=rows.slice(dRow+1,endRow<0?undefined:endRow).filter(r=>/^\d+$/.test(r[1])&&(r[2]||r.slice(3).some(Boolean)))
       .map(r=>({no:+r[1],t:r[0],name:r[2],r}));
-    monthPeople[`${year}-${mon}`]=people.filter(p=>!/^[O○0〇]+$/i.test(p.name)).sort((a,b)=>a.no-b.no).map(p=>p.name);
+    const ym=year*12+mon-1;(byYm[ym]=byYm[ym]||{});
+    people.forEach(p=>{if(p.name)byYm[ym][p.no]=p.name;else blanks.push({p,ym,mk:`${year}-${mon}`});});
+    monthPeople[`${year}-${mon}`]=people;
     const byNo=no=>people.find(p=>p.no===+no);
     const bigRow=rows.findIndex((r,i)=>i>dRow&&r[0].startsWith('大夜'));
     if(years&&!years.includes(year))return;
     months.push(`${year-1911}/${mon}`);
     cols.forEach(([j,day])=>{
       const key=`${year}-${mon}-${day}`;
-      const on=[];people.forEach(p=>{const st=cellStatus(p.r[j]);if(st.on)on.push({no:p.no,t:p.t,name:p.name,tag:st.tag,out:st.out});});
+      const on=[];people.forEach(p=>{const st=cellStatus(p.r[j]);if(st.on)on.push({no:p.no,t:p.t,name:p.name,tag:st.tag,out:st.out,_p:p});});
       const num=(ri)=>ri>=0&&/^\d+$/.test(rows[ri][j])?+rows[ri][j]:null;
       const nightN=num(nRow),dayN=num(dayRow);
       const nos=ri=>ri>=0?String(rows[ri][j]).split(/[^\d]+/).filter(Boolean).map(Number).filter(byNo):[];
@@ -2292,6 +2295,14 @@ function parseRotation(wb,years){   // years：只保留這些西元年的資料
       };
     });
   });
+  // 姓名空白：用同一份檔案裡最近月份同番號的姓名（先找前面的月份）；都沒有就暫時寫「31番」，之後由勤務表的姓名補上（fillRotNames）
+  blanks.forEach(({p,ym,mk})=>{
+    let nm='';for(let k=1;k<=12&&!nm;k++)nm=(byYm[ym-k]||{})[p.no]||(byYm[ym+k]||{})[p.no]||'';
+    if(nm)p.name=nm;else{p.name=p.no+'番';p.ph=true;}
+    for(const key of Object.keys(out))if(key.startsWith(mk+'-')){const x=out[key];x.names[p.no]=p.name;}
+  });
+  for(const x of Object.values(out))x.on.forEach(o=>{o.name=o._p.name;if(o._p.ph)o.ph=true;delete o._p;});
+  for(const k of Object.keys(monthPeople))monthPeople[k]=monthPeople[k].filter(p=>!/^[O○0〇]+$/i.test(p.name)).sort((a,b)=>a.no-b.no).map(p=>p.name);
   // 名冊：用今天所在月份的人員（沒有就用最新月份）
   const d=dutyDate(new Date()),mk=`${d.getFullYear()}-${d.getMonth()+1}`;
   const latest=Object.keys(monthPeople).sort((a,b)=>{const [y1,m1]=a.split('-').map(Number),[y2,m2]=b.split('-').map(Number);return y2-y1||m2-m1;})[0];
@@ -2318,7 +2329,7 @@ document.getElementById('impFile').addEventListener('change',e=>{
   r.readAsArrayBuffer(f);
 });
 function applyRot(res,label){if(!Object.keys(res.days).length)return;
-  Object.assign(S.rot,res.days);
+  Object.assign(S.rot,res.days);fillRotNames();
   const lim=Date.now()-400*864e5;
   for(const kk of Object.keys(S.rot)){const [a,b,c]=kk.split('-').map(Number);if(new Date(a,b-1,c)<lim)delete S.rot[kk];}
   if(res.roster.length)S.roster=[...res.roster];
@@ -2458,8 +2469,17 @@ function soReset(){
   Object.keys(ov).forEach(key=>{if(key.startsWith(sl.label+'|'))delete ov[key];});
   logEvent('勤務表',`取消修正 ${sl.label}，恢復勤務表原本內容`);dSo.close();soAfter();
 }
+// 輪休表沒有姓名的人（暫時寫「31番」）：用同一天勤務表上「31 ○○○」的姓名補上
+function fillRotNames(){
+  for(const [k,r] of Object.entries(S.rot)){
+    const ph=(r.on||[]).filter(p=>p.ph);if(!ph.length)continue;
+    const sc=S.sched[k];if(!sc)continue;const by={};
+    (sc.slots||[]).forEach(s=>Object.values(s.cells||{}).forEach(a=>(a||[]).forEach(x=>{const m=String(x).match(/^0*(\d{1,2})\s*([\u3400-\u9fff]{2,4})$/);if(m)by[+m[1]]=m[2];})));
+    ph.forEach(p=>{if(!by[p.no])return;p.name=by[p.no];delete p.ph;if(r.names)r.names[p.no]=p.name;});
+  }
+}
 function applySched(days,label){
-  Object.assign(S.sched,days);applySchedOv();
+  Object.assign(S.sched,days);applySchedOv();fillRotNames();
   const lim=Date.now()-60*864e5;
   for(const kk of Object.keys(S.sched)){const [a,b,c]=kk.split('-').map(Number);if(new Date(a,b-1,c)<lim)delete S.sched[kk];}
   const d=new Date();S.schedFile=`${label}（${d.getMonth()+1}/${d.getDate()} ${pad(d.getHours())}:${pad(d.getMinutes())}）`;
