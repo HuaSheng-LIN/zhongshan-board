@@ -2,7 +2,7 @@
 <html lang="zh-Hant">
 <head>
 <meta charset="UTF-8">
-<meta name="build" content="3458eeb427ed">
+<meta name="build" content="e5fe79ffcb4f">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <link rel="icon" type="image/svg+xml" href="../favicon.svg">
 <link rel="icon" type="image/png" sizes="192x192" href="../icon-192.png">
@@ -1052,7 +1052,7 @@ html.tv .autoN{display:none!important}
 <!-- 設定 -->
 <dialog id="dSet">
   <h3>⚙ 設定</h3>
-  <label>輪休表 Google 試算表網址</label><input id="sUrl">
+  <label>輪休表 Google 試算表網址（各年度輪休表已內建，跨年會自動切換；只有要改用其他檔案時才需要填）</label><input id="sUrl">
   <label>勤務表（火警任務編組表）Google 試算表網址</label><input id="sDutyUrl">
   <label style="display:flex;gap:8px;align-items:center;color:var(--text)"><input id="sFit" type="checkbox" style="width:auto">這台電腦使用等比例縮放（建議開啟；版面依視窗大小自動縮放，不會被擠壓）</label>
   <label>派遣科動態表網址</label><input id="sDyn">
@@ -1188,7 +1188,7 @@ setInterval(keepAwake,60000);
 // 每 30 分鐘讀取網站最前面一小段，比對版本標記；有新版時，等連續 5 分鐘沒人操作、也沒有開著的視窗，才自動重新整理
 // （資料都存在這台電腦，重新整理不會遺失）
 const BUILD=(document.querySelector('meta[name="build"]')||{}).content||'';
-const APP_VER='v1.60';   // 版本號：每次發布時更新
+const APP_VER='v1.61';   // 版本號：每次發布時更新
 let updNew=false,lastInput=Date.now();
 ['pointerdown','keydown','wheel','touchstart'].forEach(ev=>addEventListener(ev,()=>{lastInput=Date.now();},true));
 async function updCheck(){
@@ -2244,7 +2244,7 @@ function cellStatus(v){
   return {on:false};
 }
 let parsedRot=null;
-function parseRotation(wb){
+function parseRotation(wb,years){   // years：只保留這些西元年的資料（各年度輪休表各自一份檔案）
   const out={},months=[],monthPeople={};const now=new Date();
   wb.SheetNames.forEach(sn=>{
     const mm=sn.trim().match(/^(\d{1,2})月$/);if(!mm)return;const mon=+mm[1];
@@ -2268,6 +2268,7 @@ function parseRotation(wb){
     monthPeople[`${year}-${mon}`]=people.filter(p=>!/^[O○0〇]+$/i.test(p.name)).sort((a,b)=>a.no-b.no).map(p=>p.name);
     const byNo=no=>people.find(p=>p.no===+no);
     const bigRow=rows.findIndex((r,i)=>i>dRow&&r[0].startsWith('大夜'));
+    if(years&&!years.includes(year))return;
     months.push(`${year-1911}/${mon}`);
     cols.forEach(([j,day])=>{
       const key=`${year}-${mon}-${day}`;
@@ -2324,6 +2325,20 @@ function applyImport(){if(!parsedRot)return;if(Object.keys(parsedRot.days).lengt
 // ===== 線上同步 Google 試算表 =====
 let syncing=false,syncErr='';
 function sheetId(){const m=String(S.sheetUrl||'').match(/\/d\/([\w-]{20,})/);return m?m[1]:'';}
+// 輪休預定表每個民國年是一份獨立的試算表；跨年時依月份讀對應年度的檔案。新年度檔案建立後在這裡加一行
+const ROT_BOOKS={
+  115:'12Elx8VPPKIexvkFN0-gNPH8C8vuJ0wezQHTeJfbQqSo',   // 115年中山分隊輪休預定表
+  116:'1tTbmALpeeZUa6frlaS0ZuZJFs2pBv6DSbw3ZbVx2u_c',   // 116年中山分隊輪休預定表
+};
+// 要讀的檔案：前一月、本月、下一月各自所屬年度的檔案。設定裡若填了不在清單中的網址，當作本年度的檔案使用
+function rotBooks(){
+  const d0=dutyDate(new Date()),cy=d0.getFullYear(),own=sheetId(),custom=own&&!Object.values(ROT_BOOKS).includes(own)?own:'';
+  const m=new Map();
+  [0,1,-1].forEach(o=>{const x=new Date(cy,d0.getMonth()+o,1),y=x.getFullYear();
+    const id=(y===cy&&custom)||ROT_BOOKS[y-1911];if(!id)return;
+    const b=m.get(id)||{id,years:[],names:[]};if(!b.years.includes(y))b.years.push(y);b.names.push((x.getMonth()+1)+'月');m.set(id,b);});
+  return [...m.values()].sort((a,b)=>(a.years.includes(cy)?1:0)-(b.years.includes(cy)?1:0));   // 本年度最後套用（名冊以本年度為準）
+}
 let syncPrev='';
 function syncShow(st){
   if(st==='err'&&syncPrev!=='err')logEvent('同步','輪休表／勤務表讀取失敗：'+(syncErr||''));else if(st==='ok'&&syncPrev==='err')logEvent('同步','輪休表／勤務表讀取恢復');
@@ -2446,20 +2461,20 @@ function applySched(days,label){
 }
 async function syncOnline(manual){
   if(syncing)return;
-  const rid=sheetId(),did=(String(S.dutyUrl||'').match(/\/d\/([\w-]{20,})/)||[])[1];
-  if(!rid&&!did){if(manual)alert('請先在「⚙ 設定」填入 Google 試算表網址');return;}
+  const books=rotBooks(),did=(String(S.dutyUrl||'').match(/\/d\/([\w-]{20,})/)||[])[1];
+  if(!books.length&&!did){if(manual)alert('請先在「⚙ 設定」填入 Google 試算表網址');return;}
   syncing=true;syncShow('ing');const errs=[];
   // 1. 輪休預定表
-  if(rid)try{
-    const d0=dutyDate(new Date()),{wb,how}=await fetchBook(rid,[0,1,-1].map(o=>(new Date(d0.getFullYear(),d0.getMonth()+o,1).getMonth()+1)+'月'));
+  for(const bk of books)try{
+    const rid=bk.id,ry=bk.years.map(y=>y-1911).join('、'),{wb,how}=await fetchBook(rid,bk.names);
     // CSV 備援時，確認工作表 A1 真的是該月
     wb.SheetNames.forEach(sn=>{const a1=wb.Sheets[sn].A1;if(/^\d+月$/.test(sn)&&a1&&String(a1.v).trim()!==sn)delete wb.Sheets[sn];});
     wb.SheetNames=wb.SheetNames.filter(sn=>wb.Sheets[sn]);
     if(how==='jsonp')await fixNumRows(rid,wb);
-    const res=parseRotation(wb);
-    if(!Object.keys(res.days).length)throw new Error('讀到檔案，但找不到「○月」工作表');
-    applyRot(res,'Google 輪休表');
-  }catch(e){errs.push('輪休表：'+e.message);}
+    const res=parseRotation(wb,bk.years);
+    if(!Object.keys(res.days).length)throw new Error(`讀到 ${ry} 年檔案，但找不到「○月」工作表`);
+    applyRot(res,`Google 輪休表（${ry}年）`);
+  }catch(e){errs.push(`輪休表（${bk.years.map(y=>y-1911).join('、')}年）：`+e.message);}
   // 2. 勤務表（小隊長編排）
   if(did)try{
     const d=dutyDate(new Date()),names=[-1,0,1].map(o=>{const x=new Date(d.getFullYear(),d.getMonth()+o,1);return `勤務表（${x.getFullYear()}-${pad(x.getMonth()+1)}）`;});

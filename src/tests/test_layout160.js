@@ -10,6 +10,8 @@ for(const mode of ['tv','desk']){const c=await b.newContext({viewport:{width:192
  const p=await c.newPage();const errs=[];p.on('pageerror',e=>errs.push(e.message));await p.clock.setFixedTime(new Date('2026-12-24T10:30:00+08:00'));
  await p.addInitScript(w=>localStorage.setItem('zhongshanDutyBoard.wx',JSON.stringify({at:new Date().toISOString(),town:'北區',days:w,warn:['低溫特報']})),WXS);
  await p.goto('http://127.0.0.1:8765'+BASE+(mode==='tv'?'?tv=1':''));await p.waitForTimeout(2500);
+ // 看板會用伺服器時間校正時鐘，測試固定日期要改設看板自己的時間差
+ await p.evaluate(()=>{CLOCK_OFF=new _Date('2026-12-24T10:30:00+08:00')-_Date.now()-tzFix();syncClock=async()=>{};lastDD=-1;tick();});
  await p.evaluate(()=>{const k=dutyKey(new Date());
   const on=[[4,'小隊長','莊智翔'],[5,'隊員','江耀軒'],[16,'隊員','周羿志'],[17,'隊員','曾柏豪'],[18,'隊員','金詮閎'],[21,'隊員','林華聖'],[22,'隊員','杜健榮'],[23,'隊員','張書瑜'],[24,'隊員','李柏霆'],[25,'隊員','蔡長發'],[26,'隊員','陳耀申'],[29,'役男','蔡朋家'],[30,'役男','吳少宇']];
   S.rot[k]={n:11,d:0,on:on.map(([no,t,name])=>({no,t,name,tag:'',out:false})),night:[],big:[],names:{}};
@@ -32,7 +34,7 @@ for(const mode of ['tv','desk']){const c=await b.newContext({viewport:{width:192
  ok(/低溫特報/.test(r.warn),'['+mode+'] 天氣特報紅標');
  ok(r.date==='民國115年12月24日星期四','['+mode+'] 標題列日期：'+r.date);
  ok(r.b1==='新竹市消防局第一大隊'&&r.unit==='中山分隊','['+mode+'] 兩行單位名稱');
- ok(r.leaderInHead&&r.appSubInHead&&/v1\.60/.test(r.appSub),'['+mode+'] 帶隊官、版本號移到今日上班人員');
+ ok(r.leaderInHead&&r.appSubInHead&&/v1\.\d+/.test(r.appSub),'['+mode+'] 帶隊官、版本號移到今日上班人員');
  ok(!r.hdrOver,'['+mode+'] 標題列沒有擠出畫面');
  if(mode==='tv'){ok(r.first==='pTab','[tv] 即時任務編組在上、今日勤務表在下');ok(r.autoTv&&!r.autoN,'[tv] 標題後面顯示（已由系統自動補位）');}
  else{ok(r.tabs.join()==='tabTask,tabDuty,tabNotes','[desk] 分頁順序：即時任務編組、今日勤務表、交接事項');ok(r.tab==='task'&&r.taskOn&&r.autoN,'[desk] 預設開在即時任務編組，紅框與補位提示');
